@@ -38,9 +38,11 @@ class GazeboListener:
         # Флаг инициализации prev_time
         self.initialized: bool = False
 
-        # Поля для сохранения нормированного вектора линии визирования в из предыдущего и нынешнего шага симуляции
+        # Поля для сохранения нормированного вектора линии визирования в из предыдущего и нынешнего шага симуляции в мировой СК
         self.prev_los: np.ndarray = np.zeros(3)
         self.los:      np.ndarray = np.zeros(3)
+        # Этот для сохранения вектора линии визирования в СК интерцептора
+        self.los_body: np.ndarray = np.zeros(3)
 
         # Векторы геометрии в качестве полей для высокой скорости работы callback
         self.d_nose: np.ndarray = np.array([0.0, 0.0, 0.215], dtype=np.float64)
@@ -61,7 +63,7 @@ class GazeboListener:
         self.node.subscribe(Pose_V, "/model/interceptor/pose", self.listener_callback)
         self.node.subscribe(Pose_V, "/model/techpod/pose", self.listener_callback)
 
-        print("{GREEN}[GUIDANCE_HEAD] INFO:{RESET} gazebo_listener инициализирован.")
+        print(f"{GREEN}[GUIDANCE_HEAD] INFO:{RESET} gazebo_listener инициализирован.")
 
     def listener_callback(self, msg: Pose_V) -> None:
         # В gz.transport13 колбэки запускаются параллельно, поэтому необходима защита данных
@@ -84,7 +86,7 @@ class GazeboListener:
                 if not self.initialized:
                     self.prev_time = self.int_stamp
                     np.subtract(self.p_tgt, self.p_nose, out=self.prev_los)
-                    self.prev_los[:] = rot.from_quat(self.q_int).inv().apply(self.prev_los)
+                    # self.prev_los[:] = rot.from_quat(self.q_int).inv().apply(self.prev_los)
                     self.initialized = True
 
                 elif self.int_stamp - self.prev_time > 0:
@@ -96,7 +98,8 @@ class GazeboListener:
         np.subtract(self.p_tgt, self.p_nose, out=self.los)
 
         # Переводим линию визирования из мировой СК в СК интерцептора
-        self.los[:] = rot.from_quat(self.q_int).inv().apply(self.los)
+        # self.los[:] = rot.from_quat(self.q_int).inv().apply(self.los)
+        self.los_body[:] = rot.from_quat(self.q_int).inv().apply(self.los)
 
         # Проекции вектора prev_los на оси СК интерцептора + Защита от нуля
         x = self.prev_los[0] if np.abs(self.prev_los[0]) > 1e-9 else (1e-9 if self.prev_los[0] > 0 else -1e-9)
@@ -131,11 +134,11 @@ class GazeboListener:
         # Получаем зенитную угловую скорость
         self.zenith_ang_vel = (z * vel_R - vel_z * R) / (R * r)
 
-        length = np.linalg.norm(self.los)
+        length = np.linalg.norm(self.los_body)
 
         # Обновляем флаг срыва захвата (внутри уже захваченного self.lock)
         if length > 1e-9:
-            gimbal_err = np.arccos(np.clip(self.los[2] / length, -1.0, 1.0))
+            gimbal_err = np.arccos(np.clip(self.los_body[2] / length, -1.0, 1.0))
             self.target_lost = bool(gimbal_err > GIMBAL_ANGLE)
         else:
             self.target_lost = True
@@ -171,7 +174,7 @@ def main(args=None):
             time.sleep(1.0)
     except KeyboardInterrupt:
         # Обработка Ctrl+C -> SIGINT
-        print("{GREEN}[GUIDANCE_HEAD] INFO:{RESET} ИК ГСН завершает работу.")
+        print(f"{GREEN}[GUIDANCE_HEAD] INFO:{RESET} ИК ГСН завершает работу.")
 
 if __name__ == "__main__":
     main()

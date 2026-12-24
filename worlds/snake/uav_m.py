@@ -1,10 +1,10 @@
 from math import hypot, isfinite
-from math import degrees
 from time import monotonic
 import time
 import numpy as np
 from pymavlink import mavutil
 from pymavlink.quaternion import QuaternionBase
+from scipy.spatial.transform import Rotation
 from gz.transport13 import Node
 from threading import Lock
 from gz.msgs10.vector3d_pb2 import Vector3d
@@ -16,84 +16,58 @@ def _wrap_azimuth(angle):
     return (angle + np.pi) % (2 * np.pi) - np.pi
 
 
-class CVKalmanFRD:
+def angles_to_quaternion(azimuth, elevation):
+    cy, sy = np.cos(azimuth / 2), np.sin(azimuth / 2)
+    cp, sp = np.cos(elevation / 2), np.sin(elevation / 2)
 
-    def __init__(
-        self,
-        azimuth_sigma=np.deg2rad(1.0),
-        elevation_sigma=np.deg2rad(1.0),
-        angular_acceleration_sigma=np.deg2rad(10.0),
-        initial_rate_sigma=np.deg2rad(30.0),
-    ):
+    return np.array([
+        cy * cp,
+        -sy * sp,
+        cy * sp,
+        sy * cp
+    ])
 
-        scales = np.array([azimuth_sigma, elevation_sigma,
-                           angular_acceleration_sigma, initial_rate_sigma])
-        if not np.isfinite(scales).all() or (scales[:2] <= 0).any() or (scales[2:] < 0).any():
-            raise ValueError("Проверить стандартные отклонения")
-        self.R = np.diag(scales[:2] ** 2)
-        self.angular_acceleration_sigma = angular_acceleration_sigma
-        self.initial_rate_sigma = initial_rate_sigma
-        self.x = None
-        self.P = None
-        self.last_time = None
-        print("CALMAN FILTER INITIALIZED")
 
-    def update(self, azimuth, elevation, timestamp=None):
-        print("CALMAN FILTER UPDATING")
-        now = time.monotonic() if timestamp is None else float(timestamp)
-        if not np.isfinite([azimuth, elevation, now]).all():
-            raise ValueError("Углы и время должны быть конечными числами")
-        if abs(elevation) >= np.pi / 2:
-            raise ValueError("Для этой модели угол высоты должен быть строго между -π/2 и π/2")
-        z = np.array([_wrap_azimuth(azimuth), elevation])
+def world_to_frd(azimuth, zenith, roll, pitch, yaw):
+    """
+    azimuth, zenith — мировые углы Gazebo.
+    roll, pitch, yaw — углы из ArduPilot ATTITUDE.
 
-        if self.x is None:
-            self.x = np.r_[z, 0.0, 0.0]
-            self.P = np.diag([*self.R.diagonal(), self.initial_rate_sigma**2,
-                              self.initial_rate_sigma**2])
-        else:
-            dt = now - self.last_time
-            if dt <= 0:
-                raise ValueError("Время измерения должно возрастать")
+    Все углы в радианах.
 
-            I = np.eye(2)
-            F = np.eye(4)
-            F[:2, 2:] = dt * I
-            G = np.vstack((0.5 * dt**2 * I, dt * I))
-            Q = self.angular_acceleration_sigma**2 * (G @ G.T)
-            x_pred = F @ self.x
-            P_pred = F @ self.P @ F.T + Q
+    Возвращает кватернион направления в Body FRD
+    в формате pymavlink [w, x, y, z].
+    """
 
-            H = np.hstack((I, np.zeros((2, 2))))
-            innovation = z - H @ x_pred
-            innovation[0] = _wrap_azimuth(innovation[0])
-            S = H @ P_pred @ H.T + self.R
-            K = np.linalg.solve(S, H @ P_pred).T
+    # 1. Направление в глобальной системе Gazebo
+    x_gz = np.sin(zenith) * np.cos(azimuth)
+    y_gz = np.sin(zenith) * np.sin(azimuth)
+    z_gz = np.cos(zenith)
 
-            self.x = x_pred + K @ innovation
-            self.x[0] = _wrap_azimuth(self.x[0])
-            A = np.eye(4) - K @ H
-            self.P = A @ P_pred @ A.T + K @ self.R @ K.T
-            self.P = (self.P + self.P.T) / 2
+    # 2. Gazebo ENU -> ArduPilot NED
+    # gazeboXYZToNED: 180 0 90
+    v_ned = np.array([y_gz, x_gz, -z_gz])
 
-        self.last_time = now
-        print("CALMAN FILTER UPDATED")
-        return self.x.copy()
+    # 3. Ориентация аппарата из ArduPilot
+    # Body FRD -> NED
+    rotation = Rotation.from_euler(
+        'xyz', [roll, pitch, yaw]
+    )
 
-    @property
-    def direction_frd(self):
-        if self.x is None:
-            raise RuntimeError("Фильтр ещё не получил измерение")
-        az, el = self.x[:2]
-        return np.array([np.cos(el) * np.cos(az),
-                         np.cos(el) * np.sin(az),
-                         -np.sin(el)])
+    # 4. ArduPilot NED -> Body FRD
+    x, y, z = rotation.inv().apply(v_ned)
 
-    @staticmethod
-    def angles_to_quaternion(azimuth, elevation):
-        cy, sy = np.cos(azimuth / 2), np.sin(azimuth / 2)
-        cp, sp = np.cos(elevation / 2), np.sin(elevation / 2)
-        return np.array([cy * cp, -sy * sp, cy * sp, sy * cp])
+    # 5. Кратчайший поворот в Body FRD: ось носа/камеры [0, 0, -1] -> [x, y, z]
+    # u · v = -z,  u × v = [y, -x, 0]
+    if 1.0 - z > 1e-12:
+        q = np.array([1.0 - z, y, -x, 0.0], dtype=float)
+        q /= np.linalg.norm(q)
+    else:
+        # Цель строго сзади (180°): поворот на 180° по тангажу
+        q = np.array([0.0, 0.0, 1.0, 0.0], dtype=float)
+
+    # 6. Формат pymavlink [w, x, y, z]
+    return q
 
 
 def _source(msg):
@@ -121,7 +95,7 @@ def init_copter(connection="udpin:127.0.0.1:14551", *, baud=115200, target_syste
                     return msg
             raise TimeoutError(f"Нет ответа {kind} от SYSID {target_system}.")
 
-        hb = receive("HEARTBEAT", timeout=60) # Изменено!
+        hb = receive("HEARTBEAT", timeout=10) # Изменено!
         print("MAVLINK: HB recieved")
         mode = (mavutil.mode_mapping_byname(hb.type) or {}).get("GUIDED_NOGPS")
         if mode is None or hb.autopilot != mav.MAV_AUTOPILOT_ARDUPILOTMEGA:
@@ -158,7 +132,7 @@ def init_copter(connection="udpin:127.0.0.1:14551", *, baud=115200, target_syste
 
 
 def send_command(copter, q_body, thrust):
-    print("STARTED SENDING COMMAND")
+    # print("STARTED SENDING COMMAND")
     link = copter["link"]
     if not 0 <= thrust <= 1:
         raise ValueError("Нужна тяга от 0 до 1.")
@@ -186,39 +160,31 @@ def send_command(copter, q_body, thrust):
     target = (QuaternionBase([att.roll, att.pitch, att.yaw]) * delta).q
     if not all(map(isfinite, target)):
         raise ValueError("Некорректная ориентация от автопилота.")
-
-    roll_cmd, pitch_cmd, yaw_cmd = QuaternionBase(target).euler
-    print(
-        f"цель: крен={degrees(roll_cmd):.1f}°, тангаж={degrees(pitch_cmd):.1f}°, "
-        f"курс={degrees(yaw_cmd):.1f}° | "
-        f"факт: крен={degrees(att.roll):.1f}°, тангаж={degrees(att.pitch):.1f}°, "
-        f"курс={degrees(att.yaw):.1f}°"
-    )
-
     link.mav.set_attitude_target_send(int(now * 1000) & 0xFFFFFFFF, *copter["address"],
                                       7, target, 0, 0, 0, thrust)
-    print("COMMAND SENT")
+    # print("COMMAND SENT")
 
     return None
 
 
 def main():
     print("BEGINNING....")
-    kf = CVKalmanFRD()
     copter = init_copter()
 
     gazebo_listener = GazeboListener()
-    time.sleep(0.2)
     try:
         while True:
-            print("WHILE CYCLE STARTED")
+            # print("WHILE CYCLE STARTED")
             azimuth, elevation, _, _ = gazebo_listener.get_data()
-            elevation = np.pi / 2 - elevation
-            az, el, _, _ = kf.update(azimuth, elevation)
-            print(f"azimut: {az * 180 / np.pi}, zenith: {el * 180 / np.pi}")
-            q = kf.angles_to_quaternion(az, el)
-            print("Everything before send - OK")
-            send_command(copter, q, 0.5)
+            if (azimuth, elevation) == (0.0, 0.0):
+                continue
+            att = copter["attitude"]
+            roll = att.roll
+            pitch = att.pitch
+            yaw = att.yaw
+            q = world_to_frd(azimuth, elevation, roll, pitch, yaw)
+            # print("Everything before send - OK")
+            send_command(copter, q, 0.7)
 
     finally:
         copter["link"].close()
