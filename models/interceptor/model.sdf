@@ -301,7 +301,7 @@
     </plugin>
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -309,16 +309,16 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>0.092 0 0</cp>
+      <cp>0.0622 0 0</cp>
       <forward>0 1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_0</link_name>
     </plugin>
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -326,9 +326,9 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>-0.092 0 0</cp>
+      <cp>-0.0622 0 0</cp>
       <forward>0 -1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_0</link_name>
@@ -336,7 +336,7 @@
 
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -344,16 +344,16 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>0.092 0 0</cp>
+      <cp>0.0622 0 0</cp>
       <forward>0 1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_1</link_name>
     </plugin>
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -361,9 +361,9 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>-0.092 0 0</cp>
+      <cp>-0.0622 0 0</cp>
       <forward>0 -1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_1</link_name>
@@ -371,7 +371,7 @@
 
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -379,16 +379,16 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>0.092 0 0</cp>
+      <cp>0.0622 0 0</cp>
       <forward>0 -1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_2</link_name>
     </plugin>
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -396,9 +396,9 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>-0.092 0 0</cp>
+      <cp>-0.0622 0 0</cp>
       <forward>0 1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_2</link_name>
@@ -406,7 +406,7 @@
 
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -414,16 +414,16 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>0.092 0 0</cp>
+      <cp>0.0622 0 0</cp>
       <forward>0 -1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_3</link_name>
     </plugin>
     <plugin filename="gz-sim-lift-drag-system"
         name="gz::sim::systems::LiftDrag">
-      <a0>0.3</a0>
+      <a0>0.662</a0>
       <alpha_stall>1.4</alpha_stall>
       <cla>4.2500</cla>
       <cda>0.10</cda>
@@ -431,9 +431,9 @@
       <cla_stall>-0.025</cla_stall>
       <cda_stall>0.0</cda_stall>
       <cma_stall>0.0</cma_stall>
-      <area>0.006</area>
+      <area>0.0012</area>
       <air_density>1.2041</air_density>
-      <cp>-0.092 0 0</cp>
+      <cp>-0.0622 0 0</cp>
       <forward>0 1 0</forward>
       <upward>0 0 1</upward>
       <link_name>rotor_3</link_name>
